@@ -1,0 +1,27 @@
+From: Quectel (elijah.zhou) <elijah.zhou@quectel.com>
+Subject: [PATCH] wext: call old driver API ioctl handler
+
+The MediaTek MT7603 proprietary RF test driver uses Wireless Extensions
+(WEXT) and relies on the legacy ndo_do_ioctl handler. Fall back to it
+from wireless_process_ioctl() when no WEXT handler is registered.
+
+Signed-off-by: Lyall Beveridge <lyall.beveridge@morsemicro.com>
+---
+ net/wireless/wext-core.c | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+--- a/net/wireless/wext-core.c
++++ b/net/wireless/wext-core.c
+@@ -984,6 +984,12 @@ static int wireless_process_ioctl(struct net *net, struct iwreq *iwr,
+ 		else if (private)
+ 			return private(dev, iwr, cmd, info, handler);
+ 	}
++
++	/* Old driver API : call driver ioctl handler */
++	if (dev->netdev_ops->ndo_do_ioctl) {
++		return dev->netdev_ops->ndo_do_ioctl(dev, (struct ifreq *)iwr, cmd);
++	}
++
+ 	return -EOPNOTSUPP;
+ }
+

@@ -1,0 +1,36 @@
+From: Lyall Beveridge <lyall.beveridge@morsemicro.com>
+Subject: [PATCH] wireless: add prompts for wireless extensions symbols
+
+WIRELESS_EXT, WEXT_SPY and WEXT_PRIV are promptless and only enabled when
+selected by an in-tree driver. Add prompts so they can be enabled from the
+OpenWrt kernel config for out-of-tree drivers that still use the Wireless
+Extensions ABI. Upstream OpenWrt dropped these prompts from 251-kconfig.patch
+when broadcom-wl was removed.
+
+---
+ net/wireless/Kconfig | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+--- a/net/wireless/Kconfig
++++ b/net/wireless/Kconfig
+@@ -1,6 +1,6 @@
+ # SPDX-License-Identifier: GPL-2.0-only
+ config WIRELESS_EXT
+-	bool
++	bool "Wireless extensions"
+
+ config WEXT_CORE
+ 	def_bool y
+@@ -12,10 +12,10 @@ config WEXT_PROC
+ 	depends on WEXT_CORE
+
+ config WEXT_SPY
+-	bool
++	bool "WEXT_SPY"
+
+ config WEXT_PRIV
+-	bool
++	bool "WEXT_PRIV"
+
+ config CFG80211
+ 	tristate "cfg80211 - wireless configuration API"

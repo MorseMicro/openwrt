@@ -1,0 +1,40 @@
+From: Lyall Beveridge <lyall.beveridge@morsemicro.com>
+Date: Fri, 23 Oct 2026 10:00:00 +1100
+Subject: [PATCH] mmc: mtk-sd: allow rising-edge sampling for legacy MIPS MT762x
+
+---
+ drivers/mmc/host/mtk-sd.c | 9 ++++++++-
+ 1 file changed, 8 insertions(+), 1 deletion(-)
+
+--- a/drivers/mmc/host/mtk-sd.c
++++ b/drivers/mmc/host/mtk-sd.c
+@@ -473,6 +473,7 @@ struct msdc_host {
+ 	u32 hs400_cmd_int_delay; /* cmd internal delay for HS400 */
+ 	bool hs400_cmd_resp_sel_rising;
+ 				 /* cmd response sample selection for HS400 */
++	bool mt762x_rising_edge;
+ 	bool hs400_mode;	/* current eMMC will run at hs400 mode */
+ 	bool hs400_tuning;	/* hs400 mode online tuning */
+ 	bool internal_cd;	/* Use internal card-detect logic */
+@@ -989,7 +990,7 @@ static void msdc_set_mclk(struct msdc_ho
+ 	 * mmc_select_hs400() will drop to 50Mhz and High speed mode,
+ 	 * tune result of hs200/200Mhz is not suitable for 50Mhz
+ 	 */
+-	if (host->dev_comp->mips_mt762x &&
++	if (host->dev_comp->mips_mt762x && !host->mt762x_rising_edge &&
+ 	    mmc->actual_clock > 25000000) {
+ 		sdr_set_bits(host->base + MSDC_IOCON, MSDC_IOCON_RSPL);
+ 		sdr_set_bits(host->base + MSDC_IOCON, MSDC_IOCON_DSPL);
+@@ -2691,6 +2692,12 @@ static void msdc_of_property_parse(struc
+ 		host->hs400_cmd_resp_sel_rising = false;
+ 
+ 	if (of_property_read_bool(pdev->dev.of_node,
++				  "mediatek,mt762x-rising-edge-sample"))
++		host->mt762x_rising_edge = true;
++	else
++		host->mt762x_rising_edge = false;
++
++	if (of_property_read_bool(pdev->dev.of_node,
+ 				  "supports-cqe"))
+ 		host->cqhci = true;
+ 	else

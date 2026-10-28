@@ -3,6 +3,7 @@ CONFIG_TARGET_ramips=y
 CONFIG_TARGET_ramips_mt7621=y
 CONFIG_TARGET_DEVICE_ramips_mt7621_DEVICE_asus_rt-ax53u=y
 CONFIG_TARGET_DEVICE_ramips_mt7621_DEVICE_morse_ekh_halowlink2=y
+CONFIG_TARGET_DEVICE_ramips_mt7621_DEVICE_morse_ekh_halowlink_apx2=y
 CONFIG_TARGET_ROOTFS_INITRAMFS=n
 
 # To compress the image a tiny bit further due to limited flash

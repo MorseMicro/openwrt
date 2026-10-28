@@ -186,7 +186,8 @@ ramips_setup_interfaces()
 	morse,halowlink2)
 		ucidef_set_interfaces_lan_wan "usblan lan" "wan"
 		;;
-	morse,halowlink-apx)
+	morse,halowlink-apx|\
+	morse,halowlink-apx2)
 		# morse-modeset-apx switches this to dhcp for
 		# the standard APX product.
 		ucidef_set_interface_lan "lan2 usblan lan1"

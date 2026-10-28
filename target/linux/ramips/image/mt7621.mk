@@ -2229,6 +2229,32 @@ define Device/morse_ekh_halowlink_apx
 endef
 TARGET_DEVICES += morse_ekh_halowlink_apx
 
+define Device/morse_halowlink_apx2_base
+  $(Device/dsa-migration)
+  IMAGE_SIZE := 32448k
+  DEVICE_VENDOR := MorseMicro
+  BOARD_NAME := halowlink-apx2
+  DEVICE_DTS := mt7621_morse_halowlink_apx2
+  DEVICE_PACKAGES := kmod-mmc-mtk kmod-mt7603 \
+	kmod-morse netifd-morse morse-fw-8108
+  SUPPORTED_DEVICES := morse,halowlink-apx2
+  IMAGE_PREFIX = $(VERSION_DIST_SANITIZED)-$$(IMG_PREFIX_VERCODE)$$(IMG_PREFIX_EXTRA)$$(call sanitize,$$(DEVICE_MODEL))
+endef
+
+define Device/morse_halowlink_apx2
+  $(Device/morse_halowlink_apx2_base)
+  DEVICE_MODEL := HaLowLink APX2
+  DEVICE_IMG_NAME = $$(IMAGE_PREFIX)$$(if $$(filter-out squashfs,$$(1)),-$$(1))$$(if $$(filter-out sysupgrade.bin,$$(2)),-$$(2),.bin)
+endef
+TARGET_DEVICES += morse_halowlink_apx2
+
+define Device/morse_ekh_halowlink_apx2
+  $(Device/morse_halowlink_apx2_base)
+  DEVICE_MODEL := MM8108-EKH-HaLowLink-APX2
+  DEVICE_IMG_NAME = $$(IMAGE_PREFIX)-$$(1)-$$(2)
+endef
+TARGET_DEVICES += morse_ekh_halowlink_apx2
+
 define Device/mqmaker_witi
   $(Device/dsa-migration)
   $(Device/uimage-lzma-loader)

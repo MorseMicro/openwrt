@@ -1,0 +1,144 @@
+From: Andrew Pope <andrew.pope@morsemicro.com>
+Date: Thu, 08 Oct 2026 07:39:44 +1100
+Subject: [PATCH] mac80211: Add hw ability to set default CoDel parameters
+
+mac80211 applies CoDel to the TXQs with fixed parameters (target 20ms,
+interval 100ms) chosen for multi-Mbps links. On S1G links the drain
+rate spans roughly two orders of magnitude across bandwidth and MCS,
+and at the slow end (1 MHz) a handful of standing packets exceeds the
+default target, so CoDel drops traffic that is only paced at link
+capacity.
+
+Add ieee80211_hw.codel so the driver can set the default CoDel target
+and interval during hw registration. mac80211 fills in its
+existing defaults when the hw is allocated to maintain existing
+behaviour for drivers that do not override.
+
+Also initialise cparams.mtu so that CoDel's single-packet escape works.
+The fq_codel qdisc sets it via psched_mtu(), but mac80211 left it at 0.
+The aqm debugfs file now shows the CoDel parameters in use.
+
+Define MORSE_MAC80211_S1G_FEATURE_CODEL so the Morse driver can detect
+ieee80211_hw.codel at compile time.
+
+Signed-off-by: Andrew Pope <andrew.pope@morsemicro.com>
+---
+ include/net/codel.h    |    1 +
+ include/net/mac80211.h |   18 ++++++++++++++++++
+ net/mac80211/debugfs.c |   12 +++++++++---
+ net/mac80211/main.c    |    2 ++
+ net/mac80211/tx.c      |    5 +++--
+ 5 files changed, 33 insertions(+), 5 deletions(-)
+
+--- a/include/net/codel.h
++++ b/include/net/codel.h
+@@ -61,6 +61,7 @@ typedef u32 codel_time_t;
+ typedef s32 codel_tdiff_t;
+ #define CODEL_SHIFT 10
+ #define MS2TIME(a) ((a * NSEC_PER_MSEC) >> CODEL_SHIFT)
++#define US2TIME(a) ((a * NSEC_PER_USEC) >> CODEL_SHIFT)
+ 
+ static inline codel_time_t codel_get_time(void)
+ {
+--- a/include/net/mac80211.h
++++ b/include/net/mac80211.h
+@@ -140,6 +140,11 @@
+  */
+ #define MORSE_MAC80211_S1G_FEATURE_AQL
+ 
++/**
++ * mac80211 supports driver-set default CoDel parameters in ieee80211_hw.codel
++ */
++#define MORSE_MAC80211_S1G_FEATURE_CODEL
++
+ 
+ /**
+  * DOC: HW timestamping
+@@ -3069,6 +3074,15 @@ enum ieee80211_hw_flags {
+  *	to this while the device-wide pending airtime is below @aql.threshold.
+  * @aql.threshold: Device-wide pending airtime above which every station is
+  *	held to its low limit.
++ *
++ * @codel: Default CoDel parameters, in microseconds, applied to the
++ *	per-flow AQM on the TXQs. mac80211 sets these to its own defaults when
++ *	the hw is allocated, and the driver may change them before calling
++ *	ieee80211_register_hw(). Changes made after registration have no
++ *	effect. The values in use are shown in the aqm debugfs file.
++ * @codel.target_us: Acceptable standing queue delay.
++ * @codel.interval_us: Period over which the queue delay must stay above
++ *	@codel.target_us before CoDel starts dropping.
+  */
+ struct ieee80211_hw {
+ 	struct ieee80211_conf conf;
+@@ -3112,6 +3126,10 @@ struct ieee80211_hw {
+ 		u32 txq_limit_high;
+ 		u32 threshold;
+ 	} aql;
++	struct {
++		u32 target_us;
++		u32 interval_us;
++	} codel;
+ };
+ 
+ static inline bool _ieee80211_hw_check(struct ieee80211_hw *hw,
+--- a/net/mac80211/debugfs.c
++++ b/net/mac80211/debugfs.c
+@@ -79,7 +79,7 @@ static ssize_t aqm_read(struct file *fil
+ {
+ 	struct ieee80211_local *local = file->private_data;
+ 	struct fq *fq = &local->fq;
+-	char buf[200];
++	char buf[300];
+ 	int len = 0;
+ 
+ 	spin_lock_bh(&local->fq.lock);
+@@ -95,7 +95,10 @@ static ssize_t aqm_read(struct file *fil
+ 			"R fq_memory_usage %u\n"
+ 			"RW fq_memory_limit %u\n"
+ 			"RW fq_limit %u\n"
+-			"RW fq_quantum %u\n",
++			"RW fq_quantum %u\n"
++			"R codel_target_us %u\n"
++			"R codel_interval_us %u\n"
++			"R codel_ecn %u\n",
+ 			fq->flows_cnt,
+ 			fq->backlog,
+ 			fq->overmemory,
+@@ -104,7 +107,10 @@ static ssize_t aqm_read(struct file *fil
+ 			fq->memory_usage,
+ 			fq->memory_limit,
+ 			fq->limit,
+-			fq->quantum);
++			fq->quantum,
++			codel_time_to_us(local->cparams.target),
++			codel_time_to_us(local->cparams.interval),
++			local->cparams.ecn);
+ 
+ 	rcu_read_unlock();
+ 	spin_unlock_bh(&local->fq.lock);
+--- a/net/mac80211/main.c
++++ b/net/mac80211/main.c
+@@ -1013,6 +1013,8 @@ struct ieee80211_hw *ieee80211_alloc_hw_
+ 	local->hw.aql.txq_limit_low = IEEE80211_DEFAULT_AQL_TXQ_LIMIT_L;
+ 	local->hw.aql.txq_limit_high = IEEE80211_DEFAULT_AQL_TXQ_LIMIT_H;
+ 	local->hw.aql.threshold = IEEE80211_AQL_THRESHOLD;
++	local->hw.codel.target_us = 20 * USEC_PER_MSEC;
++	local->hw.codel.interval_us = 100 * USEC_PER_MSEC;
+ 
+ 	return &local->hw;
+  err_free:
+--- a/net/mac80211/tx.c
++++ b/net/mac80211/tx.c
+@@ -1607,9 +1607,10 @@ int ieee80211_txq_setup_flows(struct iee
+ 		fq->memory_limit = 4 << 20; /* 4 Mbytes */
+ 
+ 	codel_params_init(&local->cparams);
+-	local->cparams.interval = MS2TIME(100);
+-	local->cparams.target = MS2TIME(20);
++	local->cparams.interval = US2TIME(local->hw.codel.interval_us);
++	local->cparams.target = US2TIME(local->hw.codel.target_us);
+ 	local->cparams.ecn = true;
++	local->cparams.mtu = IEEE80211_MAX_FRAME_LEN;
+ 
+ 	local->cvars = kvcalloc(fq->flows_cnt, sizeof(local->cvars[0]),
+ 				GFP_KERNEL);

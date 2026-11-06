@@ -1,0 +1,51 @@
+From 43a699e03630c00c6e883f2e6d54ec8aeb4f9c12 Mon Sep 17 00:00:00 2001
+From: Ria Polly Thomas <ria.thomas@mma-03126.local>
+Date: Wed, 23 Sep 2026 11:06:53 +0530
+Subject: [PATCH] mac80211: clear txq_buffered_tids once verified empty
+
+sta_ps_start() latches txq_buffered_tids for a TID when a station
+enters power save, but nothing clears it once that TID is actually
+serviced via drv_release_buffered_frames(). ieee80211_sta_ps_get_
+frames() keeps folding the stale bit into driver_release_tids on
+every later SP, so mac80211 skips the ps_tx_buf/tx_filtered software
+release path for the whole SP, starving other ACs with real buffered
+data until a full wake or deauthentication.
+
+Clear txq_buffered_tids using the txq_has_queue() check that
+ieee80211_sta_ps_deliver_response() already performs after
+drv_release_buffered_frames() to decide on a TIM recalc, instead of
+assuming the release completed. Also drop the loop's early break so
+every TID in driver_release_tids is checked, not just the first empty
+one; the TIM recalc itself still only runs once.
+
+Signed-off-by: Ria Thomas <ria.thomas@morsemicro.com>
+Assisted-by: LLM
+---
+ net/mac80211/sta_info.c |    8 ++++++--
+ 1 file changed, 6 insertions(+), 2 deletions(-)
+
+--- a/net/mac80211/sta_info.c
++++ b/net/mac80211/sta_info.c
+@@ -2118,6 +2118,7 @@ ieee80211_sta_ps_deliver_response(struct
+ 		sta_info_recalc_tim(sta);
+ 	} else {
+ 		int tid;
++		bool tim_recalc = false;
+ 
+ 		/*
+ 		 * We need to release a frame that is buffered somewhere in the
+@@ -2148,9 +2149,12 @@ ieee80211_sta_ps_deliver_response(struct
+ 			    txq_has_queue(sta->sta.txq[tid]))
+ 				continue;
+ 
+-			sta_info_recalc_tim(sta);
+-			break;
++			clear_bit(tid, &sta->txq_buffered_tids);
++			tim_recalc = true;
+ 		}
++
++		if (tim_recalc)
++			sta_info_recalc_tim(sta);
+ 	}
+ }
+ 

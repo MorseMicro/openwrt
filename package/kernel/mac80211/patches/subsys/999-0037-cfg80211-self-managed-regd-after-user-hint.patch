@@ -1,0 +1,41 @@
+From: Lewis O'Flynn <lewis.oflynn@morsemicro.com>
+Date: Wed, 14 Oct 2026 15:33:25 +1100
+Subject: [PATCH] wifi: cfg80211: use self-managed regd after user hint
+
+cfg80211 does not apply user or country element hints to self-managed
+wiphys.  However, once such a hint has been made, reg_get_regdomain()
+returns the global regd instead of the self-managed wiphy's regd.
+Callers of freq_reg_info(), such as mac80211's
+ieee80211_regulatory_limit_wmm_params(), will therefore use the wrong
+rule and may apply incorrect restrictions.
+
+Always have reg_get_regdomain() return the wiphy's regd when it is
+self-managed. This makes the behaviour after a hint consistent with the
+behaviour before one, where reg_get_regdomain() returns the wiphy's own
+regd.
+
+Signed-off-by: Lewis O'Flynn <lewis.oflynn@morsemicro.com>
+---
+ net/wireless/reg.c |   10 ++++++----
+ 1 file changed, 6 insertions(+), 4 deletions(-)
+
+--- a/net/wireless/reg.c
++++ b/net/wireless/reg.c
+@@ -1148,11 +1148,13 @@ static const struct ieee80211_regdomain
+ 
+ 	/*
+ 	 * Follow the driver's regulatory domain, if present, unless a country
+-	 * IE has been processed or a user wants to help complaince further
++	 * IE has been processed or a user wants to help complaince further.
++	 * Self-managed wiphys always use their own regulatory domain.
+ 	 */
+-	if (lr->initiator != NL80211_REGDOM_SET_BY_COUNTRY_IE &&
+-	    lr->initiator != NL80211_REGDOM_SET_BY_USER &&
+-	    wiphy->regd)
++	if (wiphy->regd &&
++	    ((wiphy->regulatory_flags & REGULATORY_WIPHY_SELF_MANAGED) ||
++	     (lr->initiator != NL80211_REGDOM_SET_BY_COUNTRY_IE &&
++	      lr->initiator != NL80211_REGDOM_SET_BY_USER)))
+ 		return get_wiphy_regdom(wiphy);
+ 
+ 	return get_cfg80211_regdom();

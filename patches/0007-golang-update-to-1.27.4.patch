@@ -1,0 +1,130 @@
+From: James Haggerty <james.haggerty@morsemicro.com>
+Subject: [PATCH] golang: update to 1.27.4
+
+Go 1.27 needs Go >= 1.24 to bootstrap, so add 1.22.12 and 1.24.13
+stages to the existing 1.4 -> 1.17 -> 1.20 chain. Versions and hashes
+match openwrt/packages master (golang-bootstrap, golang1.27).
+
+Needed for tailscale >= 1.104.
+---
+ feeds/packages/lang/golang/golang/Makefile | 68 ++++++++++++++++++++++++++++++++++---
+ 1 file changed, 63 insertions(+), 5 deletions(-)
+
+diff --git a/feeds/packages/lang/golang/golang/Makefile b/feeds/packages/lang/golang/golang/Makefile
+index fc12f03..8a0adab 100644
+--- a/feeds/packages/lang/golang/golang/Makefile
++++ b/feeds/packages/lang/golang/golang/Makefile
+@@ -7,12 +7,12 @@
+ 
+ include $(TOPDIR)/rules.mk
+ 
+-GO_VERSION_MAJOR_MINOR:=1.23
+-GO_VERSION_PATCH:=12
++GO_VERSION_MAJOR_MINOR:=1.27
++GO_VERSION_PATCH:=4
+ 
+ PKG_NAME:=golang
+ PKG_VERSION:=$(GO_VERSION_MAJOR_MINOR)$(if $(GO_VERSION_PATCH),.$(GO_VERSION_PATCH))
+-PKG_RELEASE:=2
++PKG_RELEASE:=1
+ 
+ GO_SOURCE_URLS:=https://dl.google.com/go/ \
+                 https://mirrors.ustc.edu.cn/golang/ \
+@@ -20,7 +20,7 @@ GO_SOURCE_URLS:=https://dl.google.com/go/ \
+ 
+ PKG_SOURCE:=go$(PKG_VERSION).src.tar.gz
+ PKG_SOURCE_URL:=$(GO_SOURCE_URLS)
+-PKG_HASH:=e1cce9379a24e895714a412c7ddd157d2614d9edbe83a84449b6e1840b4f1226
++PKG_HASH:=73cfb8571aec0c01177687db87163d46aa20e9779672772891aa17654d9a6099
+ 
+ PKG_MAINTAINER:=Jeffery To <jeffery.to@gmail.com>
+ PKG_LICENSE:=BSD-3-Clause
+@@ -101,6 +101,18 @@ BOOTSTRAP_1_20_HASH:=1aef321a0e3e38b7e91d2d7eb64040666cabdcc77d383de3c9522d0d69b
+ 
+ BOOTSTRAP_1_20_BUILD_DIR:=$(HOST_BUILD_DIR)/.go_bootstrap_1.20
+ 
++BOOTSTRAP_1_22_SOURCE:=go1.22.12.src.tar.gz
++BOOTSTRAP_1_22_SOURCE_URL:=$(GO_SOURCE_URLS)
++BOOTSTRAP_1_22_HASH:=012a7e1f37f362c0918c1dfa3334458ac2da1628c4b9cf4d9ca02db986e17d71
++
++BOOTSTRAP_1_22_BUILD_DIR:=$(HOST_BUILD_DIR)/.go_bootstrap_1.22
++
++BOOTSTRAP_1_24_SOURCE:=go1.24.13.src.tar.gz
++BOOTSTRAP_1_24_SOURCE_URL:=$(GO_SOURCE_URLS)
++BOOTSTRAP_1_24_HASH:=639a6204c2486b137df1eb6e78ee3ed038f9877d0e4b5a465e796a2153f858d7
++
++BOOTSTRAP_1_24_BUILD_DIR:=$(HOST_BUILD_DIR)/.go_bootstrap_1.24
++
+ include $(INCLUDE_DIR)/host-build.mk
+ include $(INCLUDE_DIR)/package.mk
+ include ../golang-compiler.mk
+@@ -111,6 +123,8 @@ HOST_UNPACK:=$(HOST_TAR) -C "$(HOST_BUILD_DIR)" --strip-components=1 -xzf "$(DL_
+ BOOTSTRAP_UNPACK:=$(HOST_TAR) -C "$(BOOTSTRAP_BUILD_DIR)" --strip-components=1 -xzf "$(DL_DIR)/$(BOOTSTRAP_SOURCE)"
+ BOOTSTRAP_1_17_UNPACK:=$(HOST_TAR) -C "$(BOOTSTRAP_1_17_BUILD_DIR)" --strip-components=1 -xzf "$(DL_DIR)/$(BOOTSTRAP_1_17_SOURCE)"
+ BOOTSTRAP_1_20_UNPACK:=$(HOST_TAR) -C "$(BOOTSTRAP_1_20_BUILD_DIR)" --strip-components=1 -xzf "$(DL_DIR)/$(BOOTSTRAP_1_20_SOURCE)"
++BOOTSTRAP_1_22_UNPACK:=$(HOST_TAR) -C "$(BOOTSTRAP_1_22_BUILD_DIR)" --strip-components=1 -xzf "$(DL_DIR)/$(BOOTSTRAP_1_22_SOURCE)"
++BOOTSTRAP_1_24_UNPACK:=$(HOST_TAR) -C "$(BOOTSTRAP_1_24_BUILD_DIR)" --strip-components=1 -xzf "$(DL_DIR)/$(BOOTSTRAP_1_24_SOURCE)"
+ 
+ # don't strip ELF executables in test data
+ RSTRIP:=:
+@@ -239,6 +253,40 @@ Hooks/HostPrepare/Post+=Bootstrap-1.20/Prepare
+ 
+ $(eval $(call GoCompiler/AddProfile,Bootstrap-1.20,$(BOOTSTRAP_1_20_BUILD_DIR),,bootstrap-1.20,$(GO_HOST_OS_ARCH)))
+ 
++
++# Bootstrap 1.22
++
++define Download/golang-bootstrap-1.22
++  FILE:=$(BOOTSTRAP_1_22_SOURCE)
++  URL:=$(BOOTSTRAP_1_22_SOURCE_URL)
++  HASH:=$(BOOTSTRAP_1_22_HASH)
++endef
++$(eval $(call Download,golang-bootstrap-1.22))
++
++define Bootstrap-1.22/Prepare
++	mkdir -p "$(BOOTSTRAP_1_22_BUILD_DIR)" && $(BOOTSTRAP_1_22_UNPACK) ;
++endef
++Hooks/HostPrepare/Post+=Bootstrap-1.22/Prepare
++
++$(eval $(call GoCompiler/AddProfile,Bootstrap-1.22,$(BOOTSTRAP_1_22_BUILD_DIR),,bootstrap-1.22,$(GO_HOST_OS_ARCH)))
++
++
++# Bootstrap 1.24
++
++define Download/golang-bootstrap-1.24
++  FILE:=$(BOOTSTRAP_1_24_SOURCE)
++  URL:=$(BOOTSTRAP_1_24_SOURCE_URL)
++  HASH:=$(BOOTSTRAP_1_24_HASH)
++endef
++$(eval $(call Download,golang-bootstrap-1.24))
++
++define Bootstrap-1.24/Prepare
++	mkdir -p "$(BOOTSTRAP_1_24_BUILD_DIR)" && $(BOOTSTRAP_1_24_UNPACK) ;
++endef
++Hooks/HostPrepare/Post+=Bootstrap-1.24/Prepare
++
++$(eval $(call GoCompiler/AddProfile,Bootstrap-1.24,$(BOOTSTRAP_1_24_BUILD_DIR),,bootstrap-1.24,$(GO_HOST_OS_ARCH)))
++
+ # Host
+ 
+ ifeq ($(GO_HOST_PIE_SUPPORTED),1)
+@@ -280,8 +328,18 @@ define Host/Compile
+ 		$(HOST_GO_VARS) \
+ 	)
+ 
+-	$(call GoCompiler/Host/Make, \
++	$(call GoCompiler/Bootstrap-1.22/Make, \
+ 		GOROOT_BOOTSTRAP="$(BOOTSTRAP_1_20_BUILD_DIR)" \
++		$(HOST_GO_VARS) \
++	)
++
++	$(call GoCompiler/Bootstrap-1.24/Make, \
++		GOROOT_BOOTSTRAP="$(BOOTSTRAP_1_22_BUILD_DIR)" \
++		$(HOST_GO_VARS) \
++	)
++
++	$(call GoCompiler/Host/Make, \
++		GOROOT_BOOTSTRAP="$(BOOTSTRAP_1_24_BUILD_DIR)" \
+ 		$(if $(HOST_GO_ENABLE_PIE),GO_LDFLAGS="-buildmode pie") \
+ 		$(HOST_GO_VARS) \
+ 	)

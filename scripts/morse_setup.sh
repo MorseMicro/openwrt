@@ -120,17 +120,19 @@ download_toolchain(){
     fi
     toolchain_archive="openwrt-toolchain-${vers}-${target}-${subtarget}_gcc-${gcc_vers}_${libc}${libc_suffix}.Linux-x86_64"
 
-    if [ -n "${INSTALL_PATH}" ]; then
-        [ ! -d "${INSTALL_PATH}" ] && mkdir -p "${INSTALL_PATH}"
-        TAR_STRIP="--strip-components=2"
-        SUB_FOLDER="${toolchain_archive}/toolchain-${arch}${arch_suffix}_gcc-${gcc_vers}_${libc}${libc_suffix}"
-        TOOLCHAIN_PATH=${INSTALL_PATH}
-    else
-        INSTALL_PATH=$DEFAULT_CACHE_LOC
-        TOOLCHAIN_PATH="${INSTALL_PATH}/${toolchain_archive}/toolchain-${arch}${arch_suffix}_gcc-${gcc_vers}_${libc}${libc_suffix}"
-        SUB_FOLDER=""
-        TAR_STRIP=""
+    if [ -z "${INSTALL_PATH}" ]; then
+        # build_dir is based on the target, but the external toolchains
+        # include the subtarget (e.g. ramips vs ramips_mt7621).
+        # This causes cmake to be very unhappy about toolchain changing,
+        # invalidating caches and then losing arguments and picking up
+        # the wrong libraries (CMAKE_FIND_ROOT_PATH is lost).
+        # So we assume that the subtarget toolchains are interchangeable,
+        # which is currently true.
+        INSTALL_PATH="${DEFAULT_CACHE_LOC}/toolchain-${vers}-${arch}${arch_suffix}_gcc-${gcc_vers}_${libc}${libc_suffix}"
     fi
+    [ ! -d "${INSTALL_PATH}" ] && mkdir -p "${INSTALL_PATH}"
+    SUB_FOLDER="${toolchain_archive}/toolchain-${arch}${arch_suffix}_gcc-${gcc_vers}_${libc}${libc_suffix}"
+    TOOLCHAIN_PATH=${INSTALL_PATH}
 
     echo "Toolchain will be installed into ${TOOLCHAIN_PATH}"
 
@@ -139,7 +141,7 @@ download_toolchain(){
             wget -P tmp/dl "${base_url}/targets/${target}/${subtarget}/${toolchain_archive}.tar.zst"
         fi
 
-        tar -xf "tmp/dl/${toolchain_archive}.tar.zst" -C ${INSTALL_PATH} ${SUB_FOLDER} ${TAR_STRIP}
+        tar -xf "tmp/dl/${toolchain_archive}.tar.zst" -C ${INSTALL_PATH} ${SUB_FOLDER} --strip-components=2
 
         echo "${toolchain_archive}.tar.zst extracted to ${TOOLCHAIN_PATH}"
     else

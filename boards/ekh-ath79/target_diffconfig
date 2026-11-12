@@ -24,3 +24,6 @@ CONFIG_PACKAGE_iperf3-ssl-morse=y
 CONFIG_PACKAGE_iperf=y
 CONFIG_PACKAGE_tcpdump=y
 CONFIG_PACKAGE_openssh-sftp-server=y
+
+# Yes, we're running a little too close here.
+CONFIG_TARGET_MIN_ROOTFS_DATA_SIZE=1576

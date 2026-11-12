@@ -253,12 +253,22 @@ define Build/buffalo-trx
 	mv $@.new $@
 endef
 
+# Squashfs images checked against IMAGE_SIZE must leave this much room for
+# the jffs2 rootfs_data overlay, or the build fails. Size is in KiB.
+MIN_ROOTFS_DATA_SIZE := $(filter-out 0,$(CONFIG_TARGET_MIN_ROOTFS_DATA_SIZE))
+
+check-size-rootfs-data = $(and $(MIN_ROOTFS_DATA_SIZE),$(if $(1),,$(IMAGE_SIZE)),$(filter squashfs,$(FILESYSTEM)))
+
 define Build/check-size
 	@imagesize="$$(stat -c%s $@)"; \
-	limitsize="$$(($(call exp_units,$(if $(1),$(1),$(IMAGE_SIZE)))))"; \
+	limitsize="$$(($(call exp_units,$(if $(1),$(1),$(IMAGE_SIZE))) \
+		$(if $(call check-size-rootfs-data,$(1)),- $(MIN_ROOTFS_DATA_SIZE) * 1024)))"; \
 	[ $$limitsize -ge $$imagesize ] || { \
-		$(call ERROR_MESSAGE,    WARNING: Image file $@ is too big: $$imagesize > $$limitsize); \
-		rm -f $@; \
+		$(if $(call check-size-rootfs-data,$(1)), \
+			$(call ERROR_MESSAGE,    ERROR: Image file $@ leaves less than $(MIN_ROOTFS_DATA_SIZE) KiB for rootfs_data: $$imagesize > $$limitsize); \
+			rm -f $@; exit 1;, \
+			$(call ERROR_MESSAGE,    WARNING: Image file $@ is too big: $$imagesize > $$limitsize); \
+			rm -f $@;) \
 	}
 endef
 

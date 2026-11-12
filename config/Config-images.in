@@ -160,6 +160,15 @@ menu "Target Images"
 			  Select squashfs block size, must be one of:
 			    4, 8, 16, 32, 64, 128, 256, 512, 1024
 
+		config TARGET_MIN_ROOTFS_DATA_SIZE
+			int "Minimum free space for rootfs_data (in KiB)"
+			depends on TARGET_ROOTFS_SQUASHFS
+			default 2048
+			help
+			  Fail the build if a squashfs image checked against
+			  IMAGE_SIZE leaves less than this much space for the
+			  rootfs_data overlay. 0 disables the check.
+
 	menuconfig TARGET_ROOTFS_UBIFS
 		bool "ubifs"
 		default y if USES_UBIFS

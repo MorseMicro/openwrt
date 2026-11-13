@@ -357,7 +357,7 @@ case "${MODE}" in
         # master has bumped version but none of the key new features are in yet,
         # and will catch most naive open source builds as well.
         if [ -n "$COMMIT_HASH" ]; then
-            sed -i "s/^CONFIG_VERSION_CODE=\"Morse-.*-dev\"$/CONFIG_VERSION_CODE=\"Morse-$(date +%y%m%d)-$COMMIT_HASH\"/" .config
+            sed -i "s/^CONFIG_VERSION_CODE=\"Morse-main\"$/CONFIG_VERSION_CODE=\"Morse-$(date +%y%m%d)-$COMMIT_HASH\"/" .config
         fi
 
         # Append the board name to the custom release repository URL so each board

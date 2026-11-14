@@ -1,6 +1,6 @@
 src-git packages https://github.com/openwrt/packages.git^23abaa6f3b0fdfd76b570031107e5718476ff0c8
 src-git routing https://github.com/openwrt/routing.git^946e9ff93be935fce6c03f4c02124833c35c2f56
 src-git telephony https://github.com/openwrt/telephony.git^92892fa285360b8981f62bf4e0a097e6449e7e33
-src-git luci https://github.com/MorseMicro/luci.git^d0d7d27aba9e5a44b412210ef39f27e410aa72a0
-src-git morse https://github.com/MorseMicro/morse-feed.git^5a08f35d96c6ecf0b040c1ee716c2a5f6b6901ce
-src-git prpl https://github.com/MorseMicro/feed-prpl.git^fefa1aebb8f870efcf3fe8e5400ad1ec830713db
+src-git luci https://github.com/MorseMicro/luci.git;3.4-dev
+src-git morse https://github.com/MorseMicro/morse-feed.git;3.4-dev
+src-git prpl https://github.com/MorseMicro/feed-prpl.git;3.4-dev
